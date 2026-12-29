@@ -16,7 +16,7 @@
     <div class="header-actions">
       <button id="twoPlayerBtn" type="button" class="pill-btn gold">2 Players Offline</button>
       <button id="chatOpenBtn" type="button" class="pill-btn">Chat / Feedback</button>
-      <button id="inviteOnlineBtn" type="button" class="pill-btn">Invite Online</button>
+      <button id="inviteOnlineBtn" type="button" class="pill-btn">Create Online Room</button>
       <button id="shareBtn" type="button" class="pill-btn">Share</button>
       <button id="settingsBtn" type="button" class="pill-btn gold">Settings</button>
     </div>
@@ -41,6 +41,7 @@
         <div class="pill" id="turnPill">Turn: Player 1</div>
         <div class="pill" id="levelPill">Level 1 &bull; Wins: 0</div>
       </div>
+      <div class="pill online-status" id="onlineStatus" aria-live="polite">Offline game</div>
 
       <svg id="boardSvg" viewBox="0 0 400 380">
         <g id="linesGroup"></g>
@@ -65,15 +66,26 @@
       </div>
 
       <div class="nav-btns">
-        <button id="authBtn" type="button" class="btn">Login / Register</button>
+        <button id="authBtn" type="button" class="btn">Connect Online</button>
         <button id="soundBtn" type="button" class="btn">Sound: ON</button>
         <button id="musicBtn" type="button" class="btn">Music: ON</button>
         <button class="primary" id="restartBtn" type="button">Restart</button>
       </div>
 
-      <div class="invite-box">
-        <button id="inviteFriendBtn" type="button" class="btn">Invite Online</button>
-        <span id="inviteStatus" class="invite-status" aria-live="polite">Online play and chat need a shared backend. Offline 2-player is available.</span>
+      <div class="card">
+        <h3>Online 2 Players</h3>
+        <div class="invite-box">
+          <button id="createOnlineBtn" type="button" class="btn">Create Room</button>
+          <span id="inviteStatus" class="invite-status" aria-live="polite">Create a room and share its link with Player 2.</span>
+        </div>
+        <div class="row">
+          <input id="onlineInviteLink" type="text" aria-label="Online room invitation link" readonly placeholder="Room invite link appears here" />
+          <button id="copyOnlineLinkBtn" type="button">Copy link</button>
+        </div>
+        <div class="row">
+          <input id="onlineRoomInput" type="text" maxlength="8" autocomplete="off" placeholder="Enter room code" aria-label="Online room code" />
+          <button id="joinOnlineBtn" type="button" class="primary">Join Room</button>
+        </div>
       </div>
 
       <div class="card">
@@ -83,7 +95,7 @@
           <select id="modeSelect">
             <option value="bot">Vs Smart Bot</option>
             <option value="pvp">2 Players Offline (Pass &amp; Play)</option>
-            <option value="online" disabled>Online 2 Players (backend needed)</option>
+            <option value="online" disabled>Online (use room controls above)</option>
           </select>
         </div>
         <div class="row">
@@ -108,11 +120,11 @@
       </div>
 
       <div class="card">
-        <h3>Local Chat &amp; Feedback</h3>
-        <p class="settings-hint">Messages stay on this device until online play is configured.</p>
+        <h3>Chat &amp; Feedback</h3>
+        <p class="settings-hint" id="chatHelp">Online messages sync in a room; offline messages stay on this device.</p>
         <div class="chat-box" id="chatBox" aria-live="polite"></div>
         <div class="row">
-          <input id="chatInput" type="text" placeholder="Say hi or leave feedback..." />
+          <input id="chatInput" type="text" maxlength="300" placeholder="Say hi or leave feedback..." />
           <button class="primary" id="chatSend" type="button">Send</button>
         </div>
       </div>

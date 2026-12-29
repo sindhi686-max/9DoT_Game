@@ -63,6 +63,22 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyCGNl5v_95vN2IO5cjvWgBtbeQFvLL9ng',
+    authDomain: 'dot-online-7f13a.firebaseapp.com',
+    databaseURL: 'https://dot-online-7f13a-default-rtdb.firebaseio.com',
+    projectId: 'dot-online-7f13a',
+    storageBucket: 'dot-online-7f13a.firebasestorage.app',
+    messagingSenderId: '751699168343',
+    appId: '1:751699168343:web:6801f2ee4a5e0b86066712'
+  };
+  let firebaseModulesPromise = null;
+  let firebaseServices = null;
+  let onlineRoomId = null;
+  let onlinePlayer = null;
+  let stopRoomListener = null;
+  let stopChatListener = null;
+  let lastOnlineWinner = 0;
   let audioContext = null;
   let musicTimer = null;
   let musicStep = 0;
@@ -179,10 +195,10 @@
     return list;
   }
 
-  function getCaptureMiddle(from, to, player) {
+  function getCaptureMiddle(from, to, player, board = state.board) {
     for (const middle of getNeighbors(from)) {
-      if (state.board[middle] === 0 || state.board[middle] === player) continue;
-      if (getNeighbors(middle).includes(to) && state.board[to] === 0) return middle;
+      if (board[middle] === 0 || board[middle] === player) continue;
+      if (getNeighbors(middle).includes(to) && board[to] === 0) return middle;
     }
     return null;
   }
@@ -222,6 +238,293 @@
     return 0;
   }
 
+  function setOnlineStatus(message, isError = false) {
+    const text = message ? `${message}` : '';
+    if ($('inviteStatus')) {
+      $('inviteStatus').textContent = text;
+      $('inviteStatus').classList.toggle('error', isError);
+    }
+    if ($('onlineStatus')) {
+      $('onlineStatus').textContent = text;
+      $('onlineStatus').classList.toggle('error', isError);
+    }
+  }
+
+  async function getFirebaseServices() {
+    if (!firebaseModulesPromise) {
+      const version = '11.10.0';
+      firebaseModulesPromise = Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`)
+      ]).then(([appModule, authModule, databaseModule]) => {
+        const app = appModule.initializeApp(FIREBASE_CONFIG);
+        const auth = authModule.getAuth(app);
+        const database = databaseModule.getDatabase(app);
+        firebaseServices = { appModule, authModule, databaseModule, auth, database };
+        return firebaseServices;
+      }).catch((error) => {
+        firebaseModulesPromise = null;
+        throw error;
+      });
+    }
+
+    const services = await firebaseModulesPromise;
+    if (typeof services.auth.authStateReady === 'function') {
+      await services.auth.authStateReady();
+    }
+    if (!services.auth.currentUser) {
+      await services.authModule.signInAnonymously(services.auth);
+    }
+    return services;
+  }
+
+  function createInitialOnlineGame() {
+    return {
+      board: Array(NODES.length).fill(0),
+      turn: 1,
+      placed: { 1: 0, 2: 0 },
+      winner: 0
+    };
+  }
+
+  function stopOnlineListeners() {
+    if (stopRoomListener) stopRoomListener();
+    if (stopChatListener) stopChatListener();
+    stopRoomListener = null;
+    stopChatListener = null;
+  }
+
+  function leaveOnlineRoom() {
+    stopOnlineListeners();
+    onlineRoomId = null;
+    onlinePlayer = null;
+    firebaseServices = null;
+    const onlineOption = $('modeSelect')?.querySelector('option[value="online"]');
+    onlineOption?.remove();
+    if ($('onlineStatus')) $('onlineStatus').textContent = 'Offline game';
+    if ($('chatHelp')) $('chatHelp').textContent = 'Online messages sync in a room; offline messages stay on this device.';
+  }
+
+  function setOnlineLink(roomId) {
+    const inviteLink = $('onlineInviteLink');
+    if (!inviteLink) return;
+    const url = new URL(LIVE_URL);
+    url.searchParams.set('mode', 'online');
+    url.searchParams.set('room', roomId);
+    inviteLink.value = url.toString();
+  }
+
+  function generateRoomCode() {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+  }
+
+  function showSettings() {
+    $('settingsModal')?.classList.add('open');
+    $('settingsModal')?.setAttribute('aria-hidden', 'false');
+  }
+
+  function renderOnlineMessages(messages) {
+    const box = $('chatBox');
+    if (!box) return;
+    box.replaceChildren();
+    const entries = Object.values(messages || {})
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+      .slice(-50);
+    for (const message of entries) {
+      const row = document.createElement('div');
+      row.textContent = `${message.name || 'Player'}: ${message.text || ''}`;
+      box.appendChild(row);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function connectOnlineRoom(roomId, player, roomRef, services) {
+    stopOnlineListeners();
+    onlineRoomId = roomId;
+    onlinePlayer = player;
+    state.mode = 'online';
+    state.history = [];
+    state.selected = null;
+    lastOnlineWinner = 0;
+    const modeSelect = $('modeSelect');
+    if (modeSelect) {
+      let onlineOption = modeSelect.querySelector('option[value="online"]');
+      if (!onlineOption) {
+        onlineOption = new Option('Online room connected', 'online');
+        modeSelect.add(onlineOption);
+      }
+      onlineOption.disabled = false;
+      onlineOption.textContent = `Online room ${roomId}`;
+      modeSelect.value = 'online';
+    }
+    setOnlineLink(roomId);
+    setOnlineStatus(`Online room ${roomId} • You are Player ${player}`);
+    if ($('chatHelp')) $('chatHelp').textContent = 'Messages are syncing with everyone in this online room.';
+    const { databaseModule, database } = services;
+
+    stopRoomListener = databaseModule.onValue(roomRef, (snapshot) => {
+      const room = snapshot.val();
+      if (!room || !room.game) {
+        setOnlineStatus('The online room was closed or removed.', true);
+        return;
+      }
+      if (!room.players?.[player] || room.players[player].uid !== services.auth.currentUser?.uid) {
+        setOnlineStatus('You are no longer a player in this room.', true);
+        stopOnlineListeners();
+        return;
+      }
+
+      const game = room.game;
+      state.board = Array.from({ length: NODES.length }, (_, i) => Number(game.board?.[i] || 0));
+      state.turn = game.turn === 2 ? 2 : 1;
+      state.placed = {
+        1: Number(game.placed?.[1] || 0),
+        2: Number(game.placed?.[2] || 0)
+      };
+      state.selected = null;
+      renderBoard();
+
+      if (game.winner && game.winner !== lastOnlineWinner) {
+        lastOnlineWinner = game.winner;
+        alert(`Player ${game.winner} Wins!`);
+      }
+      if (game.winner) setOnlineStatus(`Room ${roomId} • Player ${game.winner} wins`);
+      else setOnlineStatus(`Online room ${roomId} • Player ${state.turn}'s turn${state.turn === player ? ' (your turn)' : ''}`);
+    }, (error) => {
+      setOnlineStatus(`Room sync failed: ${error.message}`, true);
+    });
+
+    const messagesRef = databaseModule.ref(database, `rooms/${roomId}/messages`);
+    const messagesQuery = databaseModule.query(messagesRef, databaseModule.limitToLast(50));
+    stopChatListener = databaseModule.onValue(messagesQuery, (snapshot) => {
+      renderOnlineMessages(snapshot.val());
+    }, (error) => {
+      setOnlineStatus(`Chat sync failed: ${error.message}`, true);
+    });
+    showSettings();
+  }
+
+  async function createOnlineRoom() {
+    showSettings();
+    setOnlineStatus('Connecting to Firebase…');
+    try {
+      const services = await getFirebaseServices();
+      const uid = services.auth.currentUser.uid;
+      const roomId = generateRoomCode();
+      const roomRef = services.databaseModule.ref(services.database, `rooms/${roomId}`);
+      await services.databaseModule.set(roomRef, {
+        players: { 1: { uid, name: 'Player 1' } },
+        game: createInitialOnlineGame(),
+        createdAt: Date.now()
+      });
+      connectOnlineRoom(roomId, 1, roomRef, services);
+      setOnlineStatus(`Room ${roomId} created. Share the invite link with Player 2.`);
+    } catch (error) {
+      const hint = error.code === 'auth/operation-not-allowed'
+        ? 'Enable Anonymous sign-in in Firebase Authentication.'
+        : error.code === 'PERMISSION_DENIED' || error.code === 'permission-denied'
+          ? 'Firebase rejected access. Check Realtime Database rules.'
+          : error.message;
+      setOnlineStatus(`Could not create online room: ${hint}`, true);
+    }
+  }
+
+  async function joinOnlineRoom(roomCode) {
+    const roomId = String(roomCode || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{5,8}$/.test(roomId)) {
+      setOnlineStatus('Enter a valid room code (5–8 letters or numbers).', true);
+      return;
+    }
+    showSettings();
+    setOnlineStatus(`Joining room ${roomId}…`);
+    try {
+      const services = await getFirebaseServices();
+      const uid = services.auth.currentUser.uid;
+      const roomRef = services.databaseModule.ref(services.database, `rooms/${roomId}`);
+      const result = await services.databaseModule.runTransaction(roomRef, (room) => {
+        if (!room || !room.players) return;
+        if (room.players[1]?.uid === uid || room.players[2]?.uid === uid) return room;
+        if (room.players[2]) return;
+        room.players[2] = { uid, name: 'Player 2' };
+        return room;
+      }, { applyLocally: false });
+      if (!result.committed || !result.snapshot.val()) {
+        throw new Error('Room not found or already full.');
+      }
+      const room = result.snapshot.val();
+      const player = room.players[1]?.uid === uid ? 1 : 2;
+      connectOnlineRoom(roomId, player, roomRef, services);
+    } catch (error) {
+      const hint = error.code === 'auth/operation-not-allowed'
+        ? 'Enable Anonymous sign-in in Firebase Authentication.'
+        : error.code === 'PERMISSION_DENIED' || error.code === 'permission-denied'
+          ? 'Firebase rejected access. Check Realtime Database rules.'
+          : error.message;
+      setOnlineStatus(`Could not join room: ${hint}`, true);
+    }
+  }
+
+  async function submitOnlineAction(action) {
+    if (!onlineRoomId || !onlinePlayer || !firebaseServices) return;
+    const dbm = firebaseServices.databaseModule;
+    const roomGameRef = dbm.ref(firebaseServices.database, `rooms/${onlineRoomId}/game`);
+    try {
+      const result = await dbm.runTransaction(roomGameRef, (game) => {
+        if (!game || game.winner || game.turn !== onlinePlayer) return;
+        const board = Array.from({ length: NODES.length }, (_, i) => Number(game.board?.[i] || 0));
+        const placed = { 1: Number(game.placed?.[1] || 0), 2: Number(game.placed?.[2] || 0) };
+        const totalPlaced = placed[1] + placed[2];
+
+        if (action.type === 'place') {
+          if (totalPlaced >= state.maxPieces * 2 || board[action.to] !== 0 || placed[onlinePlayer] >= state.maxPieces) return;
+          board[action.to] = onlinePlayer;
+          placed[onlinePlayer] += 1;
+        } else {
+          if (totalPlaced < state.maxPieces * 2 || board[action.from] !== onlinePlayer || board[action.to] !== 0) return;
+          const middle = getCaptureMiddle(action.from, action.to, onlinePlayer, board);
+          if (!getNeighbors(action.from).includes(action.to) && middle === null) return;
+          board[action.from] = 0;
+          board[action.to] = onlinePlayer;
+          if (middle !== null) board[middle] = 0;
+        }
+
+        const remaining = board.filter((owner) => owner === 1 || owner === 2);
+        const winner = totalPlaced >= state.maxPieces * 2 && remaining.length === 1 ? remaining[0] : 0;
+        return {
+          board,
+          placed,
+          turn: onlinePlayer === 1 ? 2 : 1,
+          winner
+        };
+      }, { applyLocally: false });
+      if (!result.committed) {
+        state.selected = null;
+        renderBoard();
+        setOnlineStatus('Move was not accepted; wait for your turn or choose a legal move.', true);
+      }
+    } catch (error) {
+      setOnlineStatus(`Move sync failed: ${error.message}`, true);
+    }
+  }
+
+  async function sendOnlineMessage(text) {
+    if (!onlineRoomId || !firebaseServices || !onlinePlayer) return;
+    const messagesRef = firebaseServices.databaseModule.ref(
+      firebaseServices.database,
+      `rooms/${onlineRoomId}/messages`
+    );
+    await firebaseServices.databaseModule.push(messagesRef, {
+      uid: firebaseServices.auth.currentUser.uid,
+      name: `Player ${onlinePlayer}`,
+      text: text.slice(0, 300),
+      createdAt: Date.now()
+    });
+  }
+
   function applyTheme() {
     const t = THEMES[state.theme] || THEMES.sindh;
     const root = document.documentElement;
@@ -242,7 +545,12 @@
     const totalPlaced = state.placed[1] + state.placed[2];
     const totalMax = state.maxPieces * 2;
     if ($('statusFill')) $('statusFill').textContent = totalPlaced < totalMax ? 'Phase: Place (4 each)' : 'Phase: Move';
-    if ($('turnPill')) $('turnPill').textContent = 'Turn: ' + (state.mode === 'bot' && state.turn === 2 ? 'Bot' : 'Player ' + state.turn);
+    if ($('turnPill')) {
+      const label = state.mode === 'bot' && state.turn === 2
+        ? 'Bot'
+        : `Player ${state.turn}${state.mode === 'online' && onlinePlayer === state.turn ? ' (You)' : ''}`;
+      $('turnPill').textContent = 'Turn: ' + label;
+    }
     if ($('levelPill')) $('levelPill').textContent = 'Level ' + state.level + ' • Wins: ' + state.wins;
     if ($('countsPill')) {
       if (totalPlaced < totalMax) {
@@ -355,12 +663,17 @@
 
   function handleNodeClick(id) {
     if (state.mode === 'bot' && state.turn === 2) return;
+    if (state.mode === 'online' && state.turn !== onlinePlayer) return;
 
     const totalPlaced = state.placed[1] + state.placed[2];
     const totalMax = state.maxPieces * 2;
 
     if (totalPlaced < totalMax) {
       if (state.board[id] !== 0 || state.placed[state.turn] >= state.maxPieces) return;
+      if (state.mode === 'online') {
+        submitOnlineAction({ type: 'place', to: id });
+        return;
+      }
       pushHistory();
       state.board[id] = state.turn;
       state.placed[state.turn] += 1;
@@ -391,6 +704,11 @@
     }
 
     if (!getLegalTargets(state.selected, state.turn).includes(id)) return;
+
+    if (state.mode === 'online') {
+      submitOnlineAction({ type: 'move', from: state.selected, to: id });
+      return;
+    }
 
     pushHistory();
     const captured = getCaptureMiddle(state.selected, id, state.turn);
@@ -502,13 +820,20 @@
       modal?.classList.add('open');
       modal?.setAttribute('aria-hidden', 'false');
     };
-    const showOnlineSetupNotice = () => {
-      openSettings();
-      if ($('inviteStatus')) $('inviteStatus').textContent = 'Online play and chat need a shared backend. Use 2 Players Offline for now.';
-    };
-
     $('settingsBtn')?.addEventListener('click', () => {
       openSettings();
+    });
+    $('authBtn')?.addEventListener('click', async () => {
+      setOnlineStatus('Connecting to Firebase…');
+      try {
+        await getFirebaseServices();
+        setOnlineStatus('Anonymous sign-in is ready. Create or join an online room.');
+      } catch (error) {
+        const hint = error.code === 'auth/operation-not-allowed'
+          ? 'Enable Anonymous sign-in in Firebase Authentication.'
+          : error.message;
+        setOnlineStatus(`Firebase connection failed: ${hint}`, true);
+      }
     });
     $('closeSettingsBtn')?.addEventListener('click', () => {
       modal?.classList.remove('open');
@@ -544,8 +869,26 @@
       } catch (_) {}
     });
 
-    $('restartBtn')?.addEventListener('click', () => resetBoard(true));
+    $('restartBtn')?.addEventListener('click', async () => {
+      if (state.mode !== 'online') {
+        resetBoard(true);
+        return;
+      }
+      if (onlinePlayer !== 1 || !firebaseServices || !onlineRoomId) {
+        setOnlineStatus('Only Player 1 can restart this online room.', true);
+        return;
+      }
+      try {
+        await firebaseServices.databaseModule.set(
+          firebaseServices.databaseModule.ref(firebaseServices.database, `rooms/${onlineRoomId}/game`),
+          createInitialOnlineGame()
+        );
+      } catch (error) {
+        setOnlineStatus(`Could not restart room: ${error.message}`, true);
+      }
+    });
     $('twoPlayerBtn')?.addEventListener('click', () => {
+      leaveOnlineRoom();
       state.mode = 'pvp';
       if ($('modeSelect')) $('modeSelect').value = 'pvp';
       resetBoard(true);
@@ -555,7 +898,27 @@
       openSettings();
       $('chatInput')?.focus();
     });
-    $('inviteOnlineBtn')?.addEventListener('click', showOnlineSetupNotice);
+    $('inviteOnlineBtn')?.addEventListener('click', createOnlineRoom);
+    $('inviteFriendBtn')?.addEventListener('click', createOnlineRoom);
+    $('createOnlineBtn')?.addEventListener('click', createOnlineRoom);
+    $('joinOnlineBtn')?.addEventListener('click', () => joinOnlineRoom($('onlineRoomInput')?.value));
+    $('onlineRoomInput')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') $('joinOnlineBtn')?.click();
+    });
+    $('copyOnlineLinkBtn')?.addEventListener('click', async () => {
+      const link = $('onlineInviteLink')?.value;
+      if (!link) {
+        setOnlineStatus('Create an online room first.', true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(link);
+        setOnlineStatus('Invite link copied. Send it to Player 2.');
+      } catch (_) {
+        $('onlineInviteLink')?.select();
+        setOnlineStatus('Copy the selected invite link and send it to Player 2.');
+      }
+    });
     $('soundBtn')?.addEventListener('click', () => {
       state.sound = !state.sound;
       renderHud();
@@ -570,6 +933,8 @@
     });
 
     $('modeSelect')?.addEventListener('change', (e) => {
+      if (e.target.value === 'online') return;
+      leaveOnlineRoom();
       state.mode = (e.target.value === '2p' || e.target.value === 'pvp') ? 'pvp' : 'bot';
       resetBoard(true);
       saveSettings();
@@ -605,14 +970,21 @@
       }
     });
 
-    $('inviteFriendBtn')?.addEventListener('click', showOnlineSetupNotice);
-
-    $('chatSend')?.addEventListener('click', () => {
+    $('chatSend')?.addEventListener('click', async () => {
       const input = $('chatInput');
       const box = $('chatBox');
       if (!input || !box) return;
       const text = input.value.trim();
       if (!text) return;
+      if (state.mode === 'online') {
+        try {
+          await sendOnlineMessage(text);
+          input.value = '';
+        } catch (error) {
+          setOnlineStatus(`Message could not be sent: ${error.message}`, true);
+        }
+        return;
+      }
       const row = document.createElement('div');
       row.textContent = `${state.mode === 'pvp' ? 'Player ' + state.turn : 'You'}: ${text}`;
       box.appendChild(row);
@@ -661,6 +1033,9 @@
       const room = params.get('room');
       if (room && $('inviteStatus')) $('inviteStatus').textContent = `Room ${room} opens offline pass-and-play only; online sync is not configured.`;
       renderHud();
+    } else if (params.get('mode') === 'online' && params.get('room')) {
+      if ($('onlineRoomInput')) $('onlineRoomInput').value = params.get('room');
+      joinOnlineRoom(params.get('room'));
     }
   });
 })();

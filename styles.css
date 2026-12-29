@@ -270,6 +270,20 @@ main {
   line-height: 1.4;
 }
 
+.online-status {
+  position: relative;
+  z-index: 10;
+  max-width: 100%;
+  align-self: flex-start;
+  color: var(--muted);
+}
+
+.invite-status.error,
+.online-status.error {
+  color: #ff9e9e;
+  border-color: rgba(255, 100, 100, 0.6);
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
