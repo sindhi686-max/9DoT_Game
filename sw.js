@@ -1,4 +1,4 @@
-const CACHE_NAME = '9dot-pwa-v2';
+const CACHE_NAME = '9dot-pwa-v3';
 const ASSETS = ['./index.html', './styles.css', './app.js', './manifest.json', './icon-192.svg', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {
