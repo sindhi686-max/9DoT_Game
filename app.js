@@ -307,7 +307,8 @@ document.getElementById('authBtn').onclick = () => openModal(`
   </div>
 `);
 document.getElementById('shareBtn').onclick = () => {
-  const url = 'https://9dotsindhi.netlify.app/';
+  const url ='https://sindhi686-max.github.io/9DoT_Game/';
+  ';
   openModal(`<h2>Social &amp; Share</h2><p>Share 9Dot with friends:</p><p><b>${url}</b></p><div class="row"><button class="primary" onclick="navigator.clipboard?.writeText('${url}');closeModal()">Copy Link</button></div>`);
 };
 document.getElementById('backupLink').onclick = () => {
