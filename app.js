@@ -2,7 +2,6 @@
   const LIVE_URL = 'https://sindhi686-max.github.io/9DoT_Game/';
   const STORAGE_KEY = 'ndot_save_v1';
 
-  // 9 nodes of the traditional triangular board (viewBox 0 0 400 380)
   const NODES = [
     { id: 0, x: 200, y: 48 },
     { id: 1, x: 145, y: 128 },
@@ -30,22 +29,22 @@
   ];
 
   const THEMES = {
-    sindh:  { bg: '#091126', line: '#f5b942', water: '#4dd8e1', accent: '#f5b942' },
-    fire:   { bg: '#1b0b0c', line: '#ff5a36', water: '#ffb347', accent: '#ff5a36' },
-    gold:   { bg: '#171206', line: '#ffd166', water: '#f4a261', accent: '#ffd166' },
-    neon:   { bg: '#070b1a', line: '#00f5d4', water: '#ff2a85', accent: '#00f5d4' },
-    indus:  { bg: '#061522', line: '#38bdf8', water: '#2dd4bf', accent: '#38bdf8' },
-    thar:   { bg: '#1e100a', line: '#fb923c', water: '#fde047', accent: '#fb923c' }
+    sindh: { bg: '#091126', line: '#f5b942', water: '#4dd8e1', accent: '#f5b942' },
+    fire:  { bg: '#1b0b0c', line: '#ff5a36', water: '#ffb347', accent: '#ff5a36' },
+    gold:  { bg: '#171206', line: '#ffd166', water: '#f4a261', accent: '#ffd166' },
+    neon:  { bg: '#070b1a', line: '#00f5d4', water: '#ff2a85', accent: '#00f5d4' },
+    indus: { bg: '#061522', line: '#38bdf8', water: '#2dd4bf', accent: '#38bdf8' },
+    thar:  { bg: '#1e100a', line: '#fb923c', water: '#fde047', accent: '#fb923c' }
   };
 
   const SKINS = [
-    { id: 'flag', label: 'Flag: Green Star', p1: '#16a34a', p2: '#eab308' },
-    { id: 'lion', label: '(شينهن) Lion',      p1: '#f59e0b', p2: '#ef4444' },
-    { id: 'ajrak',label: 'Ajrak Crimson',    p1: '#dc2626', p2: '#f8fafc' }
+    { id: 'flag',  label: 'Flag: Green Star', p1: '#16a34a', p2: '#eab308' },
+    { id: 'lion',  label: '(شينهن) Lion',     p1: '#f59e0b', p2: '#ef4444' },
+    { id: 'ajrak', label: 'Ajrak Crimson',   p1: '#dc2626', p2: '#f8fafc' }
   ];
 
   const state = {
-    board: Array(NODES.length).fill(0), // 0 empty, 1 P1, 2 P2
+    board: Array(NODES.length).fill(0),
     turn: 1,
     placed: { 1: 0, 2: 0 },
     maxPieces: 4,
@@ -135,14 +134,13 @@
   function renderHud() {
     const totalPlaced = state.placed[1] + state.placed[2];
     const totalMax = state.maxPieces * 2;
-    const phaseText = totalPlaced < totalMax ? 'Phase: Place (4 each)' : 'Phase: Move';
-    if ($('statusFill')) $('statusFill').textContent = phaseText;
-    if ($('turnPill')) $('turnPill').textContent = `Turn: ${state.mode === 'bot' && state.turn === 2 ? 'Bot' : 'Player ' + state.turn}`;
-    if ($('levelPill')) $('levelPill').textContent = `Level ${state.level} • Wins: ${state.wins}`;
+    if ($('statusFill')) $('statusFill').textContent = totalPlaced < totalMax ? 'Phase: Place (4 each)' : 'Phase: Move';
+    if ($('turnPill')) $('turnPill').textContent = 'Turn: ' + (state.mode === 'bot' && state.turn === 2 ? 'Bot' : 'Player ' + state.turn);
+    if ($('levelPill')) $('levelPill').textContent = 'Level ' + state.level + ' • Wins: ' + state.wins;
     if ($('countsPill')) {
-      $('countsPill').textContent = `P1 left: ${Math.max(0, state.maxPieces - state.placed[1])} | P2 left: ${Math.max(0, state.maxPieces - state.placed[2])}`;
+      $('countsPill').textContent = 'P1 left: ' + Math.max(0, state.maxPieces - state.placed[1]) + ' | P2 left: ' + Math.max(0, state.maxPieces - state.placed[2]);
     }
-    if ($('soundBtn')) $('soundBtn').textContent = `Sound: ${state.sound ? 'ON' : 'OFF'}`;
+    if ($('soundBtn')) $('soundBtn').textContent = 'Sound: ' + (state.sound ? 'ON' : 'OFF');
   }
 
   function renderBoard() {
@@ -237,8 +235,7 @@
     const totalMax = state.maxPieces * 2;
 
     if (totalPlaced < totalMax) {
-      if (state.board[id] !== 0) return;
-      if (state.placed[state.turn] >= state.maxPieces) return;
+      if (state.board[id] !== 0 || state.placed[state.turn] >= state.maxPieces) return;
       pushHistory();
       state.board[id] = state.turn;
       state.placed[state.turn] += 1;
@@ -268,8 +265,7 @@
       return;
     }
 
-    const canMove = getNeighbors(state.selected).includes(id) && state.board[id] === 0;
-    if (!canMove) return;
+    if (!getNeighbors(state.selected).includes(id) || state.board[id] !== 0) return;
 
     pushHistory();
     state.board[state.selected] = 0;
@@ -377,7 +373,7 @@
     });
 
     $('modeSelect')?.addEventListener('change', (e) => {
-      state.mode = e.target.value === '2p' || e.target.value === 'pvp' ? 'pvp' : 'bot';
+      state.mode = (e.target.value === '2p' || e.target.value === 'pvp') ? 'pvp' : 'bot';
       resetBoard(true);
     });
 
