@@ -323,3 +323,11 @@ if ('serviceWorker' in navigator) {
 }
 
 render();
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsPanel = document.querySelector('.settings-panel, .modes-themes-box');
+
+if (settingsBtn && settingsPanel) {
+  settingsBtn.addEventListener('click', () => {
+    settingsPanel.classList.toggle('is-open');
+  });
+}
