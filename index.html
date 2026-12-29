@@ -3,50 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070b1a" />
-  <title>9Dot — Sindh Strategy Board Game</title>
+  <meta name="theme-color" content="#070b14" />
+  <title>9Dot - Sindh Strategy Board Game</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <header>
-    <div class="brand">9Dot</div>
-    <div class="top-bar">
-  <button id="settingsBtn" type="button" class="btn">Settings</button>
-  <a
-    id="directSocialLink"
-    class="direct-social-link"
-    href="https://whatsapp.com/channel/"
-    target="_blank"
-    rel="noopener noreferrer"
-  >Social Link</a>
-  <button id="shareBtn" type="button" class="btn">Share Game</button>
-    </div>
-    
-    <div class="nav-btns">
-      <button id="authBtn">Login / Register</button>
-      <button id="shareBtn">Social &amp; Share</button>
-      <button id="soundBtn">Sound: ON</button>
-      <button class="primary" id="restartBtn">Restart</button>
+  <header class="app-header">
+    <div class="brand brand-title">9Dot</div>
+    <div class="header-actions">
+      <button id="shareBtn" type="button" class="pill-btn">Share</button>
+      <button id="settingsBtn" type="button" class="pill-btn gold">Settings</button>
     </div>
   </header>
 
-  <main>
+  <main class="game-wrap">
     <section class="arena-wrap" id="arena">
       <svg class="sindh-bg" viewBox="0 0 400 400" aria-hidden="true">
         <defs>
           <pattern id="ajrakPat" width="44" height="44" patternUnits="userSpaceOnUse">
-            <rect width="44" height="44" fill="#18285c" />
-            <circle cx="22" cy="22" r="14" fill="none" stroke="#d92b3a" stroke-width="5" />
-            <polygon points="22,4 40,22 22,40 4,22" fill="none" stroke="#f5f7ff" stroke-width="2" />
+            <rect width="44" height="44" fill="#18203c" />
+            <circle cx="22" cy="22" r="14" fill="none" stroke="#d52b3a" stroke-width="5" />
+            <polygon points="22,4 40,22 22,40 4,22" fill="none" stroke="#ffffff" stroke-width="2" />
           </pattern>
         </defs>
-        <path d="M195 16 L245 48 L260 95 L302 128 L295 178 L345 215 L368 275 L335 332 L270 368 L190 384 L125 352 L75 305 L52 245 L88 188 L112 120 L152 62 Z" fill="url(#ajrakPat)" stroke="#f5b942" stroke-width="5" />
+        <path d="M195 16 L243 48 L260 95 L302 128 L295 178 L345 215 L360 275 L335 332 L270 360 L190 384 L125 352 L75 305 L65 245 L95 180 L132 118 L168 62 Z" fill="url(#ajrakPat)" opacity="0.22" />
       </svg>
       <canvas id="fireCanvas"></canvas>
 
       <div class="hud-top">
-        <div class="pill" id="statusPill">Phase: Place (4 each)</div>
+        <div class="pill" id="statusFill">Phase: Place (4 each)</div>
         <div class="pill" id="turnPill">Turn: Player 1</div>
         <div class="pill" id="levelPill">Level 1 &bull; Wins: 0</div>
       </div>
@@ -61,13 +47,29 @@
       <div class="hud-bottom">
         <div class="pill" id="countsPill">P1 left: 4 | P2 left: 4</div>
         <div class="row" style="margin:0">
-          <button id="undoBtn">Undo</button>
-          <button id="saveNowBtn">Save Progress</button>
+          <button id="undoBtn" type="button">Undo</button>
+          <button id="saveNowBtn" type="button">Save Progress</button>
         </div>
       </div>
     </section>
 
-    <aside class="side-panel">
+    <aside id="settingsModal" class="side-panel" aria-hidden="true">
+      <div class="settings-head">
+        <h3>Settings</h3>
+        <button id="closeSettingsBtn" type="button" class="btn">&times;</button>
+      </div>
+
+      <div class="nav-btns">
+        <button id="authBtn" type="button" class="btn">Login / Register</button>
+        <button id="soundBtn" type="button" class="btn">Sound: ON</button>
+        <button class="primary" id="restartBtn" type="button">Restart</button>
+      </div>
+
+      <div class="invite-box">
+        <button id="inviteFriendBtn" type="button" class="btn">Invite Friend (2P)</button>
+        <span id="inviteStatus" class="invite-status"></span>
+      </div>
+
       <div class="card">
         <h3>Game Modes &amp; Themes</h3>
         <div class="row">
@@ -96,8 +98,8 @@
         <h3>Live Chat &amp; Feedback</h3>
         <div class="chat-box" id="chatBox"></div>
         <div class="row">
-          <input id="chatInput" placeholder="Say hi or leave feedback..." />
-          <button class="primary" id="chatSend">Send</button>
+          <input id="chatInput" type="text" placeholder="Say hi or leave feedback..." />
+          <button class="primary" id="chatSend" type="button">Send</button>
         </div>
       </div>
     </aside>
@@ -106,9 +108,9 @@
   <footer>
     <div>9Dot &bull; Traditional Triangular 8-Piece Game</div>
     <div class="row" style="margin:0">
-      <a id="privacyLink">Privacy Policy</a>
-      <a id="termsLink">Terms</a>
-      <a id="backupLink">Save Codes</a>
+      <a id="privacyLink" href="#privacy">Privacy Policy</a>
+      <a id="termsLink" href="#terms">Terms</a>
+      <a id="backupLink" href="#backup">Save Codes</a>
     </div>
   </footer>
 
