@@ -169,16 +169,24 @@ main {
 
 .water-line {
   stroke: var(--water);
-  stroke-width: 3;
-  stroke-dasharray: 10 14;
+  stroke-width: 4;
+  stroke-dasharray: 5 9;
+  stroke-linecap: round;
   fill: none;
-  animation: flowWater 1.4s linear infinite;
-  opacity: 0.85;
+  filter: drop-shadow(0 0 5px var(--water));
+  animation: flowWater 0.9s linear infinite, waterShimmer 1.6s ease-in-out infinite alternate;
+  opacity: 0.95;
 }
 
 @keyframes flowWater {
   to {
-    stroke-dashoffset: -48;
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes waterShimmer {
+  to {
+    opacity: 0.55;
   }
 }
 
@@ -257,6 +265,21 @@ main {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 8px;
+}
+
+.skin-picker {
+  flex: 1 1 140px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.settings-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin-bottom: 10px;
 }
 
 select,

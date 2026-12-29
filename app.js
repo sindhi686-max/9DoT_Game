@@ -1,6 +1,7 @@
 (() => {
   const LIVE_URL = 'https://sindhi686-max.github.io/9DoT_Game/';
   const STORAGE_KEY = 'ndot_save_v1';
+  const SETTINGS_KEY = 'ndot_settings_v1';
 
   const NODES = [
     { id: 0, x: 200, y: 48 },
@@ -28,6 +29,13 @@
     [1, 5], [5, 9], [3, 5], [5, 7]
   ];
 
+  const LINES = [
+    [0, 1, 2], [0, 2, 3], [1, 2, 3],
+    [4, 5, 6], [7, 8, 9],
+    [0, 2, 5], [2, 5, 8],
+    [1, 4, 7], [3, 6, 9]
+  ];
+
   const THEMES = {
     sindh: { bg: '#091126', line: '#f5b942', water: '#4dd8e1', accent: '#f5b942' },
     fire:  { bg: '#1b0b0c', line: '#ff5a36', water: '#ffb347', accent: '#ff5a36' },
@@ -38,9 +46,10 @@
   };
 
   const SKINS = [
-    { id: 'flag',  label: 'Flag: Green Star', p1: '#16a34a', p2: '#eab308' },
-    { id: 'lion',  label: '(شينهن) Lion',     p1: '#f59e0b', p2: '#ef4444' },
-    { id: 'ajrak', label: 'Ajrak Crimson',   p1: '#dc2626', p2: '#f8fafc' }
+    { id: 'baaz',  label: 'Baaz (باز)',         symbol: '🦅', p1: '#16a34a', p2: '#eab308' },
+    { id: 'sher',  label: 'Sher (شينهن)',       symbol: '🦁', p1: '#f59e0b', p2: '#ef4444' },
+    { id: 'bakri', label: 'Noori Bakri (ٻڪري)', symbol: '🐐', p1: '#dc2626', p2: '#f8fafc' },
+    { id: 'mor',   label: 'Mor (مور)',           symbol: '🦚', p1: '#0e7490', p2: '#a855f7' }
   ];
 
   const state = {
@@ -51,15 +60,19 @@
     selected: null,
     mode: 'bot',
     theme: 'sindh',
-    p1Skin: 'flag',
-    p2Skin: 'lion',
+    p1Skin: 'baaz',
+    p2Skin: 'sher',
     sound: true,
+    music: true,
     level: 1,
     wins: 0,
     history: []
   };
 
   const $ = (id) => document.getElementById(id);
+  let audioContext = null;
+  let musicTimer = null;
+  let musicStep = 0;
 
   function cloneState() {
     return {
@@ -75,20 +88,93 @@
     if (state.history.length > 30) state.history.shift();
   }
 
+  function getAudioContext() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      return audioContext;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playTone(ctx, freq, duration, volume, type = 'sine', endFreq = freq) {
+    const start = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.02, duration / 3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.01);
+  }
+
   function beep(freq = 520, duration = 0.08) {
     if (!state.sound) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.value = 0.06;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + duration);
-      setTimeout(() => ctx.close(), 160);
+      playTone(ctx, freq, duration, 0.06);
     } catch (_) {}
+  }
+
+  function playMoveSound() {
+    if (!state.sound) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      playTone(ctx, 250, 0.11, 0.09, 'triangle', 105);
+    } catch (_) {}
+  }
+
+  function playCaptureSound() {
+    if (!state.sound) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      playTone(ctx, 180, 0.2, 0.11, 'triangle', 65);
+      playTone(ctx, 460, 0.09, 0.045, 'square', 230);
+    } catch (_) {}
+  }
+
+  function playMusicStep() {
+    if (!state.music) {
+      musicTimer = null;
+      return;
+    }
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const notes = [392, 494, 587, 494, 440, 523, 659, 523];
+    const bassNotes = [98, 110];
+    const step = musicStep++ % notes.length;
+    try {
+      playTone(ctx, notes[step], 0.34, 0.012, 'sine');
+      if (step % 4 === 0) playTone(ctx, bassNotes[Math.floor(step / 4)], 1.5, 0.007, 'triangle');
+    } catch (_) {}
+    musicTimer = window.setTimeout(playMusicStep, 420);
+  }
+
+  function startMusic() {
+    if (!state.music || musicTimer !== null) return;
+    playMusicStep();
+  }
+
+  function stopMusic() {
+    if (musicTimer !== null) window.clearTimeout(musicTimer);
+    musicTimer = null;
+  }
+
+  function startMusicAfterGesture() {
+    if (state.music) startMusic();
+    document.removeEventListener('pointerdown', startMusicAfterGesture);
+    document.removeEventListener('keydown', startMusicAfterGesture);
   }
 
   function getNeighbors(id) {
@@ -100,14 +186,46 @@
     return list;
   }
 
+  function getCaptureMiddle(from, to, player) {
+    for (const [start, middle, end] of LINES) {
+      if ((start === from && end === to) || (start === to && end === from)) {
+        if (state.board[middle] && state.board[middle] !== player) return middle;
+      }
+    }
+    return null;
+  }
+
+  function getLegalTargets(from, player) {
+    const targets = getNeighbors(from).filter((id) => state.board[id] === 0);
+    for (const [start, , end] of LINES) {
+      const target = start === from ? end : (end === from ? start : null);
+      if (target !== null && state.board[target] === 0 && getCaptureMiddle(from, target, player) !== null) {
+        targets.push(target);
+      }
+    }
+    return targets;
+  }
+
+  function getAvailableMoves(player) {
+    const moves = [];
+    for (let from = 0; from < state.board.length; from++) {
+      if (state.board[from] !== player) continue;
+      for (const to of getNeighbors(from)) {
+        if (state.board[to] === 0) moves.push({ from, to, captured: null });
+      }
+      for (const [start, , end] of LINES) {
+        const to = start === from ? end : (end === from ? start : null);
+        if (to !== null && state.board[to] === 0) {
+          const captured = getCaptureMiddle(from, to, player);
+          if (captured !== null) moves.push({ from, to, captured });
+        }
+      }
+    }
+    return moves;
+  }
+
   function checkWinner() {
-    const lines = [
-      [0, 1, 2], [0, 2, 3], [1, 2, 3],
-      [4, 5, 6], [7, 8, 9],
-      [0, 2, 5], [2, 5, 8],
-      [1, 4, 7], [3, 6, 9]
-    ];
-    for (const [a, b, c] of lines) {
+    for (const [a, b, c] of LINES) {
       const v = state.board[a];
       if (v && v === state.board[b] && v === state.board[c]) return v;
     }
@@ -125,10 +243,9 @@
     if (arena) arena.style.background = t.bg;
   }
 
-  function skinColor(player) {
+  function pieceSkin(player) {
     const skinId = player === 1 ? state.p1Skin : state.p2Skin;
-    const found = SKINS.find((s) => s.id === skinId) || SKINS[0];
-    return player === 1 ? found.p1 : found.p2;
+    return SKINS.find((skin) => skin.id === skinId) || SKINS[0];
   }
 
   function renderHud() {
@@ -141,6 +258,7 @@
       $('countsPill').textContent = 'P1 left: ' + Math.max(0, state.maxPieces - state.placed[1]) + ' | P2 left: ' + Math.max(0, state.maxPieces - state.placed[2]);
     }
     if ($('soundBtn')) $('soundBtn').textContent = 'Sound: ' + (state.sound ? 'ON' : 'OFF');
+    if ($('musicBtn')) $('musicBtn').textContent = 'Music: ' + (state.music ? 'ON' : 'OFF');
   }
 
   function renderBoard() {
@@ -174,7 +292,7 @@
     }
 
     const validTargets = state.selected !== null
-      ? getNeighbors(state.selected).filter((n) => state.board[n] === 0)
+      ? getLegalTargets(state.selected, state.turn)
       : [];
 
     for (const n of NODES) {
@@ -191,15 +309,26 @@
 
       const owner = state.board[n.id];
       if (owner) {
-        const piece = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        piece.setAttribute('cx', n.x);
-        piece.setAttribute('cy', n.y);
-        piece.setAttribute('r', 13);
-        piece.setAttribute('fill', skinColor(owner));
-        piece.setAttribute('stroke', '#070b14');
-        piece.setAttribute('stroke-width', '2.5');
-        piece.style.pointerEvents = 'none';
-        piecesGroup.appendChild(piece);
+        const skin = pieceSkin(owner);
+        const background = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        background.setAttribute('cx', n.x);
+        background.setAttribute('cy', n.y);
+        background.setAttribute('r', 15);
+        background.setAttribute('fill', owner === 1 ? skin.p1 : skin.p2);
+        background.setAttribute('stroke', '#070b14');
+        background.setAttribute('stroke-width', '2.5');
+        background.style.pointerEvents = 'none';
+        piecesGroup.appendChild(background);
+
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        icon.setAttribute('x', n.x);
+        icon.setAttribute('y', n.y + 1);
+        icon.setAttribute('text-anchor', 'middle');
+        icon.setAttribute('dominant-baseline', 'central');
+        icon.setAttribute('font-size', '21');
+        icon.textContent = skin.symbol;
+        icon.style.pointerEvents = 'none';
+        piecesGroup.appendChild(icon);
       }
     }
 
@@ -265,12 +394,15 @@
       return;
     }
 
-    if (!getNeighbors(state.selected).includes(id) || state.board[id] !== 0) return;
+    if (!getLegalTargets(state.selected, state.turn).includes(id)) return;
 
     pushHistory();
+    const captured = getCaptureMiddle(state.selected, id, state.turn);
     state.board[state.selected] = 0;
     state.board[id] = state.turn;
-    beep(620, 0.08);
+    if (captured !== null) state.board[captured] = 0;
+    if (captured !== null) playCaptureSound();
+    else playMoveSound();
     finishTurn();
   }
 
@@ -290,19 +422,15 @@
       return;
     }
 
-    const moves = [];
-    for (let i = 0; i < NODES.length; i++) {
-      if (state.board[i] === 2) {
-        for (const nb of getNeighbors(i)) {
-          if (state.board[nb] === 0) moves.push([i, nb]);
-        }
-      }
-    }
+    const moves = getAvailableMoves(2);
     if (!moves.length) return;
-    const [from, to] = moves[Math.floor(Math.random() * moves.length)];
+    const { from, to, captured } = moves[Math.floor(Math.random() * moves.length)];
     pushHistory();
     state.board[from] = 0;
     state.board[to] = 2;
+    if (captured !== null) state.board[captured] = 0;
+    if (captured !== null) playCaptureSound();
+    else playMoveSound();
     finishTurn();
   }
 
@@ -328,6 +456,48 @@
     }
     if ($('modeSelect')) $('modeSelect').value = state.mode;
     if ($('themeSelect')) $('themeSelect').value = state.theme;
+    updateSkinOptions();
+  }
+
+  function ensureDistinctSkins() {
+    if (state.p1Skin === state.p2Skin) {
+      state.p2Skin = SKINS.find((skin) => skin.id !== state.p1Skin).id;
+    }
+  }
+
+  function updateSkinOptions() {
+    const p1 = $('p1SkinSelect');
+    const p2 = $('p2SkinSelect');
+    if (!p1 || !p2) return;
+    for (const option of p1.options) option.disabled = option.value === state.p2Skin;
+    for (const option of p2.options) option.disabled = option.value === state.p1Skin;
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        theme: state.theme,
+        mode: state.mode,
+        p1Skin: state.p1Skin,
+        p2Skin: state.p2Skin,
+        sound: state.sound,
+        music: state.music
+      }));
+    } catch (_) {}
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.theme && THEMES[d.theme]) state.theme = d.theme;
+      if (d.mode === 'bot' || d.mode === 'pvp') state.mode = d.mode;
+      if (SKINS.some((skin) => skin.id === d.p1Skin)) state.p1Skin = d.p1Skin;
+      if (SKINS.some((skin) => skin.id === d.p2Skin)) state.p2Skin = d.p2Skin;
+      if (typeof d.sound === 'boolean') state.sound = d.sound;
+      if (typeof d.music === 'boolean') state.music = d.music;
+    } catch (_) {}
   }
 
   function bindEvents() {
@@ -360,7 +530,11 @@
           level: state.level,
           wins: state.wins,
           theme: state.theme,
-          mode: state.mode
+          mode: state.mode,
+          p1Skin: state.p1Skin,
+          p2Skin: state.p2Skin,
+          sound: state.sound,
+          music: state.music
         }));
         alert('Progress saved!');
       } catch (_) {}
@@ -370,26 +544,40 @@
     $('soundBtn')?.addEventListener('click', () => {
       state.sound = !state.sound;
       renderHud();
+      saveSettings();
+    });
+    $('musicBtn')?.addEventListener('click', () => {
+      state.music = !state.music;
+      if (state.music) startMusic();
+      else stopMusic();
+      renderHud();
+      saveSettings();
     });
 
     $('modeSelect')?.addEventListener('change', (e) => {
       state.mode = (e.target.value === '2p' || e.target.value === 'pvp') ? 'pvp' : 'bot';
       resetBoard(true);
+      saveSettings();
     });
 
     $('themeSelect')?.addEventListener('change', (e) => {
       state.theme = e.target.value;
       applyTheme();
+      saveSettings();
     });
 
     $('p1SkinSelect')?.addEventListener('change', (e) => {
       state.p1Skin = e.target.value;
+      updateSkinOptions();
       renderBoard();
+      saveSettings();
     });
 
     $('p2SkinSelect')?.addEventListener('change', (e) => {
       state.p2Skin = e.target.value;
+      updateSkinOptions();
       renderBoard();
+      saveSettings();
     });
 
     $('shareBtn')?.addEventListener('click', async () => {
@@ -446,18 +634,24 @@
         state.placed = d.placed || { 1: 0, 2: 0 };
         state.level = d.level || 1;
         state.wins = d.wins || 0;
-        state.theme = d.theme || 'sindh';
-        state.mode = d.mode || 'bot';
       }
     } catch (_) {}
   }
 
   window.addEventListener('DOMContentLoaded', () => {
     loadSaved();
+    loadSettings();
+    ensureDistinctSkins();
     populateSelects();
     applyTheme();
     bindEvents();
     renderBoard();
+    document.addEventListener('pointerdown', startMusicAfterGesture, { once: true });
+    document.addEventListener('keydown', startMusicAfterGesture, { once: true });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === '2p') {
