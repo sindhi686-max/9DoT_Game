@@ -29,7 +29,7 @@
     [1, 5], [5, 9], [3, 5], [5, 7]
   ];
 
-  const LINES = [
+  const CAPTURE_LINES = [
     [0, 1, 2], [0, 2, 3], [1, 2, 3],
     [4, 5, 6], [7, 8, 9],
     [0, 2, 5], [2, 5, 8],
@@ -187,7 +187,7 @@
   }
 
   function getCaptureMiddle(from, to, player) {
-    for (const [start, middle, end] of LINES) {
+    for (const [start, middle, end] of CAPTURE_LINES) {
       if ((start === from && end === to) || (start === to && end === from)) {
         if (state.board[middle] && state.board[middle] !== player) return middle;
       }
@@ -197,7 +197,7 @@
 
   function getLegalTargets(from, player) {
     const targets = getNeighbors(from).filter((id) => state.board[id] === 0);
-    for (const [start, , end] of LINES) {
+    for (const [start, , end] of CAPTURE_LINES) {
       const target = start === from ? end : (end === from ? start : null);
       if (target !== null && state.board[target] === 0 && getCaptureMiddle(from, target, player) !== null) {
         targets.push(target);
@@ -213,7 +213,7 @@
       for (const to of getNeighbors(from)) {
         if (state.board[to] === 0) moves.push({ from, to, captured: null });
       }
-      for (const [start, , end] of LINES) {
+      for (const [start, , end] of CAPTURE_LINES) {
         const to = start === from ? end : (end === from ? start : null);
         if (to !== null && state.board[to] === 0) {
           const captured = getCaptureMiddle(from, to, player);
@@ -225,10 +225,13 @@
   }
 
   function checkWinner() {
-    for (const [a, b, c] of LINES) {
-      const v = state.board[a];
-      if (v && v === state.board[b] && v === state.board[c]) return v;
+    if (state.placed[1] + state.placed[2] < state.maxPieces * 2) return 0;
+    const remaining = { 1: 0, 2: 0 };
+    for (const owner of state.board) {
+      if (owner === 1 || owner === 2) remaining[owner] += 1;
     }
+    if (remaining[1] <= 1) return 2;
+    if (remaining[2] <= 1) return 1;
     return 0;
   }
 
@@ -255,7 +258,13 @@
     if ($('turnPill')) $('turnPill').textContent = 'Turn: ' + (state.mode === 'bot' && state.turn === 2 ? 'Bot' : 'Player ' + state.turn);
     if ($('levelPill')) $('levelPill').textContent = 'Level ' + state.level + ' • Wins: ' + state.wins;
     if ($('countsPill')) {
-      $('countsPill').textContent = 'P1 left: ' + Math.max(0, state.maxPieces - state.placed[1]) + ' | P2 left: ' + Math.max(0, state.maxPieces - state.placed[2]);
+      if (totalPlaced < totalMax) {
+        $('countsPill').textContent = 'To place: P1 ' + Math.max(0, state.maxPieces - state.placed[1]) + ' | P2 ' + Math.max(0, state.maxPieces - state.placed[2]);
+      } else {
+        const left1 = state.board.filter((owner) => owner === 1).length;
+        const left2 = state.board.filter((owner) => owner === 2).length;
+        $('countsPill').textContent = 'Pieces: P1 ' + left1 + ' | P2 ' + left2;
+      }
     }
     if ($('soundBtn')) $('soundBtn').textContent = 'Sound: ' + (state.sound ? 'ON' : 'OFF');
     if ($('musicBtn')) $('musicBtn').textContent = 'Music: ' + (state.music ? 'ON' : 'OFF');
