@@ -121,7 +121,7 @@
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
-      playTone(ctx, freq, duration, 0.06);
+      playTone(ctx, freq, duration, 0.24);
     } catch (_) {}
   }
 
@@ -130,7 +130,7 @@
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
-      playTone(ctx, 250, 0.11, 0.09, 'triangle', 105);
+      playTone(ctx, 250, 0.11, 0.34, 'triangle', 105);
     } catch (_) {}
   }
 
@@ -139,8 +139,8 @@
     const ctx = getAudioContext();
     if (!ctx) return;
     try {
-      playTone(ctx, 180, 0.2, 0.11, 'triangle', 65);
-      playTone(ctx, 460, 0.09, 0.045, 'square', 230);
+      playTone(ctx, 180, 0.2, 0.42, 'triangle', 65);
+      playTone(ctx, 460, 0.09, 0.2, 'square', 230);
     } catch (_) {}
   }
 
@@ -155,8 +155,8 @@
     const bassNotes = [98, 110];
     const step = musicStep++ % notes.length;
     try {
-      playTone(ctx, notes[step], 0.34, 0.012, 'sine');
-      if (step % 4 === 0) playTone(ctx, bassNotes[Math.floor(step / 4)], 1.5, 0.007, 'triangle');
+      playTone(ctx, notes[step], 0.34, 0.035, 'sine');
+      if (step % 4 === 0) playTone(ctx, bassNotes[Math.floor(step / 4)], 1.5, 0.018, 'triangle');
     } catch (_) {}
     musicTimer = window.setTimeout(playMusicStep, 420);
   }
@@ -309,7 +309,7 @@
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       circle.setAttribute('cx', n.x);
       circle.setAttribute('cy', n.y);
-      circle.setAttribute('r', 18);
+      circle.setAttribute('r', 21);
       let cls = 'node-ring node-hit';
       if (state.selected === n.id) cls += ' node-selected';
       else if (validTargets.includes(n.id)) cls += ' node-valid';
@@ -323,7 +323,7 @@
         const background = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         background.setAttribute('cx', n.x);
         background.setAttribute('cy', n.y);
-        background.setAttribute('r', 15);
+        background.setAttribute('r', 17);
         background.setAttribute('fill', owner === 1 ? skin.p1 : skin.p2);
         background.setAttribute('stroke', '#070b14');
         background.setAttribute('stroke-width', '2.5');
@@ -335,7 +335,7 @@
         icon.setAttribute('y', n.y + 1);
         icon.setAttribute('text-anchor', 'middle');
         icon.setAttribute('dominant-baseline', 'central');
-        icon.setAttribute('font-size', '21');
+        icon.setAttribute('font-size', '25');
         icon.textContent = skin.symbol;
         icon.style.pointerEvents = 'none';
         piecesGroup.appendChild(icon);
