@@ -230,8 +230,9 @@
     for (const owner of state.board) {
       if (owner === 1 || owner === 2) remaining[owner] += 1;
     }
-    if (remaining[1] <= 1) return 2;
-    if (remaining[2] <= 1) return 1;
+    if (remaining[1] + remaining[2] !== 1) return 0;
+    if (remaining[1] === 1) return 1;
+    if (remaining[2] === 1) return 2;
     return 0;
   }
 
