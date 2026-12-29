@@ -14,6 +14,9 @@
       <span class="brand-nine">9</span><span>Dot</span><span class="brand-spark" aria-hidden="true">✦</span>
     </div>
     <div class="header-actions">
+      <button id="twoPlayerBtn" type="button" class="pill-btn gold">2 Players Offline</button>
+      <button id="chatOpenBtn" type="button" class="pill-btn">Chat / Feedback</button>
+      <button id="inviteOnlineBtn" type="button" class="pill-btn">Invite Online</button>
       <button id="shareBtn" type="button" class="pill-btn">Share</button>
       <button id="settingsBtn" type="button" class="pill-btn gold">Settings</button>
     </div>
@@ -69,17 +72,18 @@
       </div>
 
       <div class="invite-box">
-        <button id="inviteFriendBtn" type="button" class="btn">Invite Friend (2P)</button>
-        <span id="inviteStatus" class="invite-status"></span>
+        <button id="inviteFriendBtn" type="button" class="btn">Invite Online</button>
+        <span id="inviteStatus" class="invite-status" aria-live="polite">Online play and chat need a shared backend. Offline 2-player is available.</span>
       </div>
 
       <div class="card">
         <h3>Game Modes &amp; Themes</h3>
-        <p class="settings-hint">2 players • 4 pieces each (8 total) • 10 board points</p>
+        <p class="settings-hint">Offline pass-and-play: 2 players • 4 pieces each (8 total) • 10 board points</p>
         <div class="row">
           <select id="modeSelect">
             <option value="bot">Vs Smart Bot</option>
-            <option value="pvp">2 Players (Pass &amp; Play)</option>
+            <option value="pvp">2 Players Offline (Pass &amp; Play)</option>
+            <option value="online" disabled>Online 2 Players (backend needed)</option>
           </select>
         </div>
         <div class="row">
@@ -104,8 +108,9 @@
       </div>
 
       <div class="card">
-        <h3>Live Chat &amp; Feedback</h3>
-        <div class="chat-box" id="chatBox"></div>
+        <h3>Local Chat &amp; Feedback</h3>
+        <p class="settings-hint">Messages stay on this device until online play is configured.</p>
+        <div class="chat-box" id="chatBox" aria-live="polite"></div>
         <div class="row">
           <input id="chatInput" type="text" placeholder="Say hi or leave feedback..." />
           <button class="primary" id="chatSend" type="button">Send</button>

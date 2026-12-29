@@ -32,7 +32,7 @@ body {
 .app-header,
 header {
   width: 100%;
-  max-width: 980px;
+  max-width: 1200px;
   padding: 12px 14px;
   display: flex;
   align-items: center;
@@ -109,7 +109,7 @@ button.primary,
 .game-wrap,
 main {
   width: 100%;
-  max-width: 980px;
+  max-width: 1200px;
   padding: 12px;
   flex: 1;
 }
@@ -168,7 +168,7 @@ main {
 
 #boardSvg {
   width: 100%;
-  max-width: 560px;
+  max-width: 700px;
   height: auto;
   position: relative;
   z-index: 12;
@@ -263,6 +263,13 @@ main {
   flex-wrap: wrap;
 }
 
+.invite-status {
+  flex: 1 1 180px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -340,4 +347,19 @@ footer a {
 
 .modal-backdrop {
   display: none;
+}
+
+@media (max-width: 520px) {
+  .header-actions {
+    gap: 5px;
+  }
+
+  .header-actions button {
+    padding: 6px 8px;
+    font-size: 0.72rem;
+  }
+
+  .brand-title {
+    font-size: 1.4rem;
+  }
 }

@@ -29,13 +29,6 @@
     [1, 5], [5, 9], [3, 5], [5, 7]
   ];
 
-  const CAPTURE_LINES = [
-    [0, 1, 2], [0, 2, 3], [1, 2, 3],
-    [4, 5, 6], [7, 8, 9],
-    [0, 2, 5], [2, 5, 8],
-    [1, 4, 7], [3, 6, 9]
-  ];
-
   const THEMES = {
     sindh: { bg: '#091126', line: '#f5b942', water: '#4dd8e1', accent: '#f5b942' },
     fire:  { bg: '#1b0b0c', line: '#ff5a36', water: '#ffb347', accent: '#ff5a36' },
@@ -187,19 +180,19 @@
   }
 
   function getCaptureMiddle(from, to, player) {
-    for (const [start, middle, end] of CAPTURE_LINES) {
-      if ((start === from && end === to) || (start === to && end === from)) {
-        if (state.board[middle] && state.board[middle] !== player) return middle;
-      }
+    for (const middle of getNeighbors(from)) {
+      if (state.board[middle] === 0 || state.board[middle] === player) continue;
+      if (getNeighbors(middle).includes(to) && state.board[to] === 0) return middle;
     }
     return null;
   }
 
   function getLegalTargets(from, player) {
     const targets = getNeighbors(from).filter((id) => state.board[id] === 0);
-    for (const [start, , end] of CAPTURE_LINES) {
-      const target = start === from ? end : (end === from ? start : null);
-      if (target !== null && state.board[target] === 0 && getCaptureMiddle(from, target, player) !== null) {
+    for (const node of NODES) {
+      const target = node.id;
+      if (target !== from && state.board[target] === 0 && !targets.includes(target) &&
+          getCaptureMiddle(from, target, player) !== null) {
         targets.push(target);
       }
     }
@@ -210,15 +203,8 @@
     const moves = [];
     for (let from = 0; from < state.board.length; from++) {
       if (state.board[from] !== player) continue;
-      for (const to of getNeighbors(from)) {
-        if (state.board[to] === 0) moves.push({ from, to, captured: null });
-      }
-      for (const [start, , end] of CAPTURE_LINES) {
-        const to = start === from ? end : (end === from ? start : null);
-        if (to !== null && state.board[to] === 0) {
-          const captured = getCaptureMiddle(from, to, player);
-          if (captured !== null) moves.push({ from, to, captured });
-        }
+      for (const to of getLegalTargets(from, player)) {
+        moves.push({ from, to, captured: getCaptureMiddle(from, to, player) });
       }
     }
     return moves;
@@ -512,9 +498,17 @@
 
   function bindEvents() {
     const modal = $('settingsModal');
-    $('settingsBtn')?.addEventListener('click', () => {
+    const openSettings = () => {
       modal?.classList.add('open');
       modal?.setAttribute('aria-hidden', 'false');
+    };
+    const showOnlineSetupNotice = () => {
+      openSettings();
+      if ($('inviteStatus')) $('inviteStatus').textContent = 'Online play and chat need a shared backend. Use 2 Players Offline for now.';
+    };
+
+    $('settingsBtn')?.addEventListener('click', () => {
+      openSettings();
     });
     $('closeSettingsBtn')?.addEventListener('click', () => {
       modal?.classList.remove('open');
@@ -551,6 +545,17 @@
     });
 
     $('restartBtn')?.addEventListener('click', () => resetBoard(true));
+    $('twoPlayerBtn')?.addEventListener('click', () => {
+      state.mode = 'pvp';
+      if ($('modeSelect')) $('modeSelect').value = 'pvp';
+      resetBoard(true);
+      saveSettings();
+    });
+    $('chatOpenBtn')?.addEventListener('click', () => {
+      openSettings();
+      $('chatInput')?.focus();
+    });
+    $('inviteOnlineBtn')?.addEventListener('click', showOnlineSetupNotice);
     $('soundBtn')?.addEventListener('click', () => {
       state.sound = !state.sound;
       renderHud();
@@ -600,24 +605,7 @@
       }
     });
 
-    $('inviteFriendBtn')?.addEventListener('click', async () => {
-      const roomId = Math.random().toString(36).slice(2, 7).toUpperCase();
-      const inviteUrl = `${LIVE_URL}?mode=2p&room=${roomId}`;
-      state.mode = 'pvp';
-      if ($('modeSelect')) $('modeSelect').value = 'pvp';
-      if ($('inviteStatus')) $('inviteStatus').textContent = `2P Ready • Room ${roomId}`;
-      resetBoard(true);
-
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: '9Dot 2P Invite', text: `Room ${roomId}:`, url: inviteUrl });
-          return;
-        } catch (_) {}
-      }
-      if (navigator.clipboard) {
-        try { await navigator.clipboard.writeText(inviteUrl); alert('2P Invite link copied!'); } catch (_) {}
-      }
-    });
+    $('inviteFriendBtn')?.addEventListener('click', showOnlineSetupNotice);
 
     $('chatSend')?.addEventListener('click', () => {
       const input = $('chatInput');
@@ -626,10 +614,13 @@
       const text = input.value.trim();
       if (!text) return;
       const row = document.createElement('div');
-      row.textContent = `You: ${text}`;
+      row.textContent = `${state.mode === 'pvp' ? 'Player ' + state.turn : 'You'}: ${text}`;
       box.appendChild(row);
       input.value = '';
       box.scrollTop = box.scrollHeight;
+    });
+    $('chatInput')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') $('chatSend')?.click();
     });
   }
 
@@ -668,7 +659,7 @@
       state.mode = 'pvp';
       if ($('modeSelect')) $('modeSelect').value = 'pvp';
       const room = params.get('room');
-      if (room && $('inviteStatus')) $('inviteStatus').textContent = `Joined Room ${room}`;
+      if (room && $('inviteStatus')) $('inviteStatus').textContent = `Room ${room} opens offline pass-and-play only; online sync is not configured.`;
       renderHud();
     }
   });
